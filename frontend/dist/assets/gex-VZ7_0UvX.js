@@ -1,0 +1,1 @@
+import{w as s}from"./index-C4E5FUEI.js";const r={getGEXData:async e=>(await s.post("/gex/api/gex-data",e)).data,getUnderlyings:async e=>(await s.get(`/search/api/underlyings?exchange=${e}`)).data,getExpiries:async(e,a)=>(await s.get(`/search/api/expiries?exchange=${e}&underlying=${a}`)).data};export{r as g};
