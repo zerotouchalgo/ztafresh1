@@ -6,7 +6,7 @@ import {
   Flame, Eye, Clock, AlertCircle, CheckCircle2,
   Wifi, WifiOff, User,
   ChevronDown, ChevronUp, Globe, BarChart2, Gauge,
-  HelpCircle, X, ArrowUpDown
+  HelpCircle, X
 } from 'lucide-react'
 import { Footer } from '@/components/layout/Footer'
 import { Button } from '@/components/ui/button'
@@ -143,6 +143,19 @@ interface FlowData {
   cvd_series: Array<{ time: string; cvd: number; ignition: boolean }>
 }
 
+interface NewsEvent {
+  title: string
+  description: string
+  link: string
+}
+
+interface NewsIntelligence {
+  bias: 'Bullish' | 'Bearish' | 'Neutral'
+  score: number
+  reason: string
+  events: NewsEvent[]
+}
+
 interface QuantRecommendation {
   available: boolean
   reason?: string
@@ -202,6 +215,7 @@ export default function Home() {
   const [mathTooltips, setMathTooltips] = useState<MathTooltips>({})
   const [tradeGuidance, setTradeGuidance] = useState<string | null>(null)
   const [quantRecommendation, setQuantRecommendation] = useState<QuantRecommendation | null>(null)
+  const [newsIntelligence, setNewsIntelligence] = useState<NewsIntelligence | null>(null)
 
   // Auth check + stale banner state
   const [isCheckingSession, setIsCheckingSession] = useState(true)
@@ -358,6 +372,7 @@ export default function Home() {
       if (intelligence.math_tooltips) setMathTooltips(intelligence.math_tooltips)
       if (intelligence.trade_guidance) setTradeGuidance(intelligence.trade_guidance)
       if (intelligence.quant_recommendation) setQuantRecommendation(intelligence.quant_recommendation)
+      if (intelligence.news_intelligence) setNewsIntelligence(intelligence.news_intelligence)
 
       // Stale data banner
       const src = mapDataSource(intelligence.data_source)
@@ -634,8 +649,8 @@ export default function Home() {
           </div>
         )}
 
-        <div className="container mx-auto px-4 py-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+        <div className="container mx-auto px-4 py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
 
             {/* LEFT: Instrument + LTP + Regime Tag */}
             <div className="flex flex-col gap-3">
@@ -678,12 +693,12 @@ export default function Home() {
               {/* Instrument name + spot price */}
               <div className="space-y-1">
                 <div className="flex items-baseline gap-3">
-                  <span className="text-3xl font-black tracking-tight font-mono">
+                  <span className="text-2xl font-black tracking-tight font-mono">
                     {buyerEdge?.score !== null && buyerEdge?.score !== undefined
                       ? `${symbol}` : symbol}
                   </span>
                   {gammaContext?.pinZone && (
-                    <span className="text-2xl font-bold text-muted-foreground font-mono">
+                    <span className="text-3xl font-bold text-muted-foreground font-mono">
                       {gammaContext.pinZone.toLocaleString()}
                     </span>
                   )}
@@ -706,25 +721,6 @@ export default function Home() {
                    loading ? 'Analyzing...' : 'Market Status'}
                 </div>
               </div>
-
-              {/* Expected Move mini-stat */}
-              {expectedMoveData?.points && (
-                <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
-                  <ArrowUpDown className="h-3 w-3" />
-                  <span>EM: <span className="font-bold text-foreground">±{expectedMoveData.points.toFixed(0)} pts</span></span>
-                  <span className="text-muted-foreground/50">|</span>
-                  <span>DTE: <span className="font-bold text-foreground">{expectedMoveData.dte}</span></span>
-                  {volRegimeLabelData?.label && (
-                    <><span className="text-muted-foreground/50">|</span>
-                    <span className={`font-bold ${
-                      volRegimeLabelData.label === 'IV Crush' ? 'text-red-400' :
-                      volRegimeLabelData.label === 'Quiet' ? 'text-green-400' :
-                      volRegimeLabelData.label === 'Expanding' ? 'text-yellow-400' :
-                      'text-muted-foreground'
-                    }`}>{volRegimeLabelData.label}</span></>
-                  )}
-                </div>
-              )}
             </div>
 
             {/* CENTER: Large BIAS CARD */}
@@ -834,6 +830,46 @@ export default function Home() {
               </div>
             </div>
           </div>
+
+          {/* ────── SECTION 2: KEY LEVELS BAR ────── */}
+          <div className="mt-6 pt-6 border-t border-border/40">
+            <div className="flex flex-wrap items-center justify-between gap-6 px-4 py-3 rounded-2xl bg-card/60 backdrop-blur-xl border border-white/5 shadow-2xl">
+              <div className="flex items-center gap-8 divide-x divide-border/30">
+                <div className="flex items-center gap-3">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/50">Structure</div>
+                  <div className="text-sm font-bold font-mono text-foreground flex items-center gap-2">
+                    <span className="text-green-500">{gammaContext?.supportZone?.low ?? '—'}</span>
+                    <ArrowRight className="h-3 w-3 text-muted-foreground/30" />
+                    <span className="text-red-500">{gammaContext?.resistanceZone?.high ?? '—'}</span>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-3 pl-8">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/50">Exp Move</div>
+                  <div className="text-sm font-bold font-mono text-foreground">
+                    {expectedMoveData?.points ? `±${expectedMoveData.points.toFixed(0)} (${expectedMoveData.pct?.toFixed(2)}%)` : '—'}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pl-8">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/50">Vol Regime</div>
+                  <div className={`text-xs font-black font-mono px-2 py-0.5 rounded border ${
+                    volRegimeLabelData?.label === 'IV Crush' ? 'bg-red-500/10 border-red-500/30 text-red-500' :
+                    volRegimeLabelData?.label === 'Quiet' ? 'bg-green-500/10 border-green-500/30 text-green-500' :
+                    volRegimeLabelData?.label === 'Expanding' ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-500' :
+                    'bg-muted/10 border-border/30 text-muted-foreground'
+                  }`}>
+                    {volRegimeLabelData?.label ?? 'NORMAL'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 text-primary animate-pulse">
+                <Activity className="h-3 w-3" />
+                <span className="text-[10px] font-bold uppercase tracking-widest">Market Pulse Live</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -892,6 +928,30 @@ export default function Home() {
           ═══════════════════════════════════════════════════════ */}
       {buyerEdge && (
         <div className="border-b bg-muted/10">
+          {/* ──── NEWS CATALYST TICKER ──── */}
+          {newsIntelligence && newsIntelligence.events.length > 0 && (
+            <div className="bg-primary/5 border-b border-primary/20 py-2 overflow-hidden whitespace-nowrap">
+              <div className="flex animate-marquee gap-8 items-center">
+                <span className="flex items-center gap-2 px-3 py-1 ml-4 rounded-full bg-primary/20 text-[10px] font-black uppercase tracking-tighter text-primary shrink-0">
+                  <Zap className="h-3 w-3" /> News Catalyst
+                </span>
+                {newsIntelligence.events.map((event, idx) => (
+                  <a key={idx} href={event.link} target="_blank" rel="noopener noreferrer" 
+                     className="text-xs font-medium text-foreground hover:text-primary transition-colors pr-8">
+                    {event.title}
+                  </a>
+                ))}
+                {/* Duplicate for seamless infinite loop if content is short */}
+                {newsIntelligence.events.length < 5 && newsIntelligence.events.map((event, idx) => (
+                  <a key={`dup-${idx}`} href={event.link} target="_blank" rel="noopener noreferrer" 
+                     className="text-xs font-medium text-foreground hover:text-primary transition-colors pr-8">
+                    {event.title}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="container mx-auto px-4 py-6">
             
             {/* ⚡ Trade Guidance Banner */}

@@ -131,6 +131,7 @@ def get_buyer_edge():
                 "vol_regime_label": None,
                 "math_tooltips": {},
                 "trade_guidance": "Broker disconnected. Showing static historical baseline UI.",
+                "news_intelligence": {"bias": "Neutral", "score": 0.0, "reason": "Connection lost - showing news baseline", "events": []},
                 "timestamp": datetime.now(pytz.timezone("Asia/Kolkata")).isoformat()
             }
             
@@ -175,6 +176,7 @@ def get_buyer_edge():
             "vol_regime_label": None,
             "math_tooltips": {},
             "trade_guidance": "Broker disconnected. Showing static historical baseline UI.",
+            "news_intelligence": {"bias": "Neutral", "score": 0.0, "reason": "Connection lost - showing news baseline", "events": []},
             "timestamp": datetime.now(pytz.timezone("Asia/Kolkata")).isoformat()
         }
         return jsonify(failsafe_response), 200

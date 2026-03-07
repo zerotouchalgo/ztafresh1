@@ -21,14 +21,16 @@ from services.oi_tracker_service import get_oi_data, calculate_max_pain
 from services.straddle_chart_service import get_straddle_chart_data
 from database.historify_db import get_ohlcv, get_connection
 from utils.logging import get_logger
+from services.news_service import news_intelligence
 
 logger = get_logger(__name__)
 
 # Pillar Weights (must sum to 1.0)
-WEIGHT_VOL = 0.30  # Volatility Premium
-WEIGHT_STRUCT = 0.35  # Gamma Structure
-WEIGHT_FLOW = 0.20  # Delta Flow
+WEIGHT_VOL = 0.25  # Volatility Premium
+WEIGHT_STRUCT = 0.30  # Gamma Structure
+WEIGHT_FLOW = 0.15  # Delta Flow
 WEIGHT_LIQ = 0.15  # Liquidity/OI
+WEIGHT_NEWS = 0.15  # News Intelligence
 
 # Time-based penalties
 CHARM_DECAY_HOUR = 14  # 2:30 PM IST
@@ -84,12 +86,18 @@ class RegimeIntelligence:
             flow_score = self._calculate_flow_pillar()
             liq_score = self._calculate_liquidity_pillar()
 
+            # L3: News Intelligence fetching
+            news_items = news_intelligence.fetch_latest_news()
+            news_impact = news_intelligence.score_news_impact(news_items)
+            news_score = (news_impact['score'] + 1) * 50  # Map -1..1 to 0..100
+
             # Weighted total
             base_score = (
                 WEIGHT_VOL * vol_score
                 + WEIGHT_STRUCT * struct_score
                 + WEIGHT_FLOW * flow_score
                 + WEIGHT_LIQ * liq_score
+                + WEIGHT_NEWS * news_score
             )
 
             # Apply time-based adjustments
@@ -153,6 +161,7 @@ class RegimeIntelligence:
                 "vol_regime_label": vol_regime,
                 "math_tooltips": math_tooltips,
                 "trade_guidance": trade_guidance,
+                "news_intelligence": news_impact,
                 "quant_recommendation": self._calculate_quant_recommendation(intraday_bias, expected_move, vol_regime, getattr(self, "gamma_flip_level", None)),
                 "timestamp": datetime.now(pytz.timezone("Asia/Kolkata")).isoformat(),
             }
@@ -1138,14 +1147,14 @@ class RegimeIntelligence:
             atm_strike = int(round(spot / step)) * step
 
             if direction == "Bullish":
-                # If Quiet/Normal: ATM. If Expanding/High: OTM1
-                if vol_label in ["Quiet", "Normal"]:
+                # If Quiet: ATM. If Expanding/Normal/High: OTM1
+                if vol_label in ["Quiet"]:
                     strike = atm_strike
                 else:
                     strike = atm_strike + step
                 option_type = "CE"
             else: # Bearish
-                if vol_label in ["Quiet", "Normal"]:
+                if vol_label in ["Quiet"]:
                     strike = atm_strike
                 else:
                     strike = atm_strike - step
@@ -1169,10 +1178,10 @@ class RegimeIntelligence:
             target_pts = em_pts
             if direction == "Bullish":
                 target_level = entry_level + target_pts
-                sl_level = entry_level - (target_pts * 0.45)
+                sl_level = entry_level - (target_pts * 0.4)
             else:
                 target_level = entry_level - target_pts
-                sl_level = entry_level + (target_pts * 0.45)
+                sl_level = entry_level + (target_pts * 0.4)
 
             # 3. Justification
             justification = f"{direction} Bias ({conf}%) aligned with {vol_label} Volatility. "
