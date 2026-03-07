@@ -51,6 +51,15 @@ class RegimeIntelligence:
         self.api_key = api_key
         self.data_source = "unavailable"  # live, cached, historical
         self.confidence = 0.0
+        # Initialize attributes to avoid AttributeErrors
+        self.gex_data = None
+        self.spot_price = None
+        self.oi_data = None
+        self.max_pain_data = None
+        self.iv_data = None
+        self.straddle_data = None
+        self.historical_data = None
+        self.gamma_flip_level = None
 
     def calculate_buyer_edge(self) -> Dict[str, Any]:
         """
@@ -144,6 +153,7 @@ class RegimeIntelligence:
                 "vol_regime_label": vol_regime,
                 "math_tooltips": math_tooltips,
                 "trade_guidance": trade_guidance,
+                "quant_recommendation": self._calculate_quant_recommendation(intraday_bias, expected_move, vol_regime, getattr(self, "gamma_flip_level", None)),
                 "timestamp": datetime.now(pytz.timezone("Asia/Kolkata")).isoformat(),
             }
 
@@ -1097,6 +1107,103 @@ class RegimeIntelligence:
             logger.exception(f"Error generating trade guidance: {e}")
             return "Wait for clearer structural development before trade initiation."
 
+    def _calculate_quant_recommendation(self, bias: dict, em: dict, vol: dict, flip: Optional[float]) -> Dict[str, Any]:
+        """
+        Calculates a structured quantitative recommendation with specific strikes and levels.
+        """
+        try:
+            spot = getattr(self, "spot_price", None)
+            symbol = self.underlying
+            
+            if not spot or not bias or not vol:
+                return {
+                    "available": False,
+                    "reason": "Insufficient live data for quant modeling"
+                }
+
+            direction = bias.get("direction", "Neutral")
+            if direction == "Neutral":
+                return {
+                    "available": False,
+                    "reason": "Market in neutral regime. No clear directional edge."
+                }
+
+            vol_label = vol.get("label", "Normal")
+            em_pts = em.get("points", 0) or 40
+            conf = bias.get("confidence_pct", 0)
+
+            # 1. Strike Selection based on Spot and Vol Regime
+            # Rounding step
+            step = 50 if "NIFTY" in symbol and "BANK" not in symbol else 100
+            atm_strike = int(round(spot / step)) * step
+
+            if direction == "Bullish":
+                # If Quiet/Normal: ATM. If Expanding/High: OTM1
+                if vol_label in ["Quiet", "Normal"]:
+                    strike = atm_strike
+                else:
+                    strike = atm_strike + step
+                option_type = "CE"
+            else: # Bearish
+                if vol_label in ["Quiet", "Normal"]:
+                    strike = atm_strike
+                else:
+                    strike = atm_strike - step
+                option_type = "PE"
+
+            # 2. Levels (Entry, Target, SL)
+            # Entry logic: 
+            if flip:
+                # Use flip as a magnet if close enough (within 0.3%)
+                if abs(spot - flip) / spot < 0.003:
+                    entry_level = flip
+                    entry_type = "at Gamma Flip"
+                else:
+                    entry_level = spot
+                    entry_type = "at CMP (Market)"
+            else:
+                entry_level = spot
+                entry_type = "at CMP (Market)"
+
+            # Target is 1 standard deviation move (Expected Move)
+            target_pts = em_pts
+            if direction == "Bullish":
+                target_level = entry_level + target_pts
+                sl_level = entry_level - (target_pts * 0.45)
+            else:
+                target_level = entry_level - target_pts
+                sl_level = entry_level + (target_pts * 0.45)
+
+            # 3. Justification
+            justification = f"{direction} Bias ({conf}%) aligned with {vol_label} Volatility. "
+            if flip:
+                justification += f"Structure anchored near Gamma Flip {flip:.0f}."
+            else:
+                justification += "Dynamic momentum favoring directional continuation."
+
+            return {
+                "available": True,
+                "trade": f"{symbol} {strike} {option_type}",
+                "symbol": symbol,
+                "strike": strike,
+                "option_type": option_type,
+                "direction": direction,
+                "levels": {
+                    "entry": round(entry_level, 1),
+                    "entry_type": entry_type,
+                    "target": round(target_level, 1),
+                    "stop_loss": round(sl_level, 1),
+                    "expected_move_pts": round(em_pts, 1)
+                },
+                "confidence": conf,
+                "justification": justification,
+                "vol_status": vol_label
+            }
+
+        except Exception as e:
+            logger.exception(f"Error in quant recommendation: {e}")
+            return {"available": False, "reason": "Internal engine calculation error"}
+
     def _generate_unavailable_response(self) -> Dict[str, Any]:
         """Generate response when no data is available."""
         return {
@@ -1122,6 +1229,7 @@ class RegimeIntelligence:
             "vol_regime_label": {"label": "N/A", "iv": None, "hv20": None, "ratio": None, "formula": "No data"},
             "math_tooltips": {},
             "trade_guidance": "Broker disconnected. Showing static historical baseline UI.",
+            "quant_recommendation": {"available": False, "reason": "Broker disconnected"},
             "gamma_flip": None,
             "spot_price": None,
             "timestamp": datetime.now(pytz.timezone("Asia/Kolkata")).isoformat(),

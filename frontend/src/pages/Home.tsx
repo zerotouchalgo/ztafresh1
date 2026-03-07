@@ -143,6 +143,26 @@ interface FlowData {
   cvd_series: Array<{ time: string; cvd: number; ignition: boolean }>
 }
 
+interface QuantRecommendation {
+  available: boolean
+  reason?: string
+  trade?: string
+  symbol?: string
+  strike?: number
+  option_type?: string
+  direction?: string
+  levels?: {
+    entry: number
+    entry_type: string
+    target: number
+    stop_loss: number
+    expected_move_pts: number
+  }
+  confidence?: number
+  justification?: string
+  vol_status?: string
+}
+
 interface AlphaRibbon {
   gap: string
   squeeze: string
@@ -181,6 +201,7 @@ export default function Home() {
   const [volRegimeLabelData, setVolRegimeLabelData] = useState<VolRegimeLabelData | null>(null)
   const [mathTooltips, setMathTooltips] = useState<MathTooltips>({})
   const [tradeGuidance, setTradeGuidance] = useState<string | null>(null)
+  const [quantRecommendation, setQuantRecommendation] = useState<QuantRecommendation | null>(null)
 
   // Auth check + stale banner state
   const [isCheckingSession, setIsCheckingSession] = useState(true)
@@ -336,6 +357,7 @@ export default function Home() {
       if (intelligence.vol_regime_label) setVolRegimeLabelData(intelligence.vol_regime_label)
       if (intelligence.math_tooltips) setMathTooltips(intelligence.math_tooltips)
       if (intelligence.trade_guidance) setTradeGuidance(intelligence.trade_guidance)
+      if (intelligence.quant_recommendation) setQuantRecommendation(intelligence.quant_recommendation)
 
       // Stale data banner
       const src = mapDataSource(intelligence.data_source)
@@ -1497,6 +1519,118 @@ export default function Home() {
                   </CardContent>
                 </Card>
 
+              </div>
+            )}
+
+            {/* 🎯 QUANT PICK OF THE DAY */}
+            {quantRecommendation?.available && (
+              <div className="mt-6 mb-2">
+                <Card className={`relative overflow-hidden border-2 bg-gradient-to-br from-card to-background shadow-2xl transition-all duration-500 hover:shadow-primary/20 ${
+                  quantRecommendation.direction === 'Bullish' ? 'border-green-500/30' : 'border-red-500/30'
+                }`}>
+                  <div className={`absolute top-0 right-0 px-6 py-2 rounded-bl-3xl text-[10px] font-black uppercase tracking-widest ${
+                    quantRecommendation.direction === 'Bullish' ? 'bg-green-500/20 text-green-500' : 'bg-red-500/20 text-red-500'
+                  }`}>
+                    Quant High-Confidence Pick
+                  </div>
+                  
+                  <div className="flex flex-col lg:flex-row">
+                    {/* Trade Detail */}
+                    <div className="p-6 lg:border-r border-border/30 flex-1">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className={`p-3 rounded-2xl shadow-lg ${
+                          quantRecommendation.direction === 'Bullish' ? 'bg-green-500 text-white shadow-green-500/20' : 'bg-red-500 text-white shadow-red-500/20'
+                        }`}>
+                          <Zap className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Recommended Trade</div>
+                          <div className="text-3xl font-black tracking-tighter font-mono">{quantRecommendation.trade}</div>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-3 gap-4 mb-6">
+                        <div className="p-4 rounded-2xl bg-muted/30 border border-border/20 text-center">
+                          <div className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Entry</div>
+                          <div className="text-xl font-bold font-mono">{quantRecommendation.levels?.entry}</div>
+                          <div className="text-[8px] text-muted-foreground mt-1 truncate">{quantRecommendation.levels?.entry_type}</div>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20 text-center ring-1 ring-primary/30">
+                          <div className="text-[10px] font-bold text-primary uppercase mb-1">Target</div>
+                          <div className="text-xl font-black text-primary font-mono">{quantRecommendation.levels?.target}</div>
+                          <div className="text-[8px] text-primary/70 mt-1">EM: +{quantRecommendation.levels?.expected_move_pts}</div>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-center">
+                          <div className="text-[10px] font-bold text-red-500 uppercase mb-1">Stop Loss</div>
+                          <div className="text-xl font-bold text-red-500 font-mono">{quantRecommendation.levels?.stop_loss}</div>
+                          <div className="text-[8px] text-red-500/70 mt-1">Fixed Risk</div>
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <div className="text-xs font-bold text-muted-foreground uppercase flex items-center gap-2">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                          Justification
+                        </div>
+                        <p className="text-sm font-medium leading-relaxed italic text-foreground/80">
+                          "{quantRecommendation.justification}"
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Logic & Confidence (Visual) */}
+                    <div className="p-6 lg:w-80 bg-muted/10 flex flex-col justify-between items-center text-center">
+                      <div className="w-full space-y-6">
+                        <div>
+                          <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-4 font-mono">Statistical Confidence</div>
+                          <div className="relative w-28 h-28 mx-auto flex items-center justify-center">
+                            <svg className="w-full h-full transform -rotate-90">
+                              <circle
+                                cx="56"
+                                cy="56"
+                                r="48"
+                                fill="transparent"
+                                stroke="currentColor"
+                                strokeWidth="8"
+                                className="text-muted/20"
+                              />
+                              <circle
+                                cx="56"
+                                cy="56"
+                                r="48"
+                                fill="transparent"
+                                stroke="currentColor"
+                                strokeWidth="8"
+                                strokeDasharray={301.6}
+                                strokeDashoffset={301.6 - (301.6 * (quantRecommendation.confidence ?? 0)) / 100}
+                                strokeLinecap="round"
+                                className={quantRecommendation.direction === 'Bullish' ? 'text-green-500' : 'text-red-500'}
+                                style={{ transition: 'stroke-dashoffset 1.5s ease-in-out' }}
+                              />
+                            </svg>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center">
+                              <span className="text-3xl font-black font-mono">{quantRecommendation.confidence}%</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 w-full">
+                          <div className="flex justify-between text-[10px] uppercase font-bold text-muted-foreground">
+                            <span>Vol Regime</span>
+                            <span className="text-foreground">{quantRecommendation.vol_status}</span>
+                          </div>
+                          <div className="h-1.5 bg-muted/50 rounded-full overflow-hidden">
+                            <div className={`h-full bg-primary w-full shadow-[0_0_10px_rgba(var(--primary),0.5)]`} />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-8 text-[9px] text-muted-foreground leading-tight italic">
+                        Quantitative model output based on ATM Greeks, Gamma structure, and Bias alignment. Not financial advice.
+                      </div>
+                    </div>
+                  </div>
+                </Card>
               </div>
             )}
 
