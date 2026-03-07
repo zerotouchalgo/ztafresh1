@@ -17,18 +17,17 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-      },
-      '/socket.io': {
-        target: 'http://localhost:5000',
-        ws: true,
-      },
-      '/auth': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-      },
+      '/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/socket.io': { target: 'http://localhost:5000', ws: true },
+      '/auth': { target: 'http://localhost:5000', changeOrigin: true },
+      '/admin/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/search/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/traffic/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/latency/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/security/stats': { target: 'http://localhost:5000', changeOrigin: true },
+      '/gex/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/logs/': { target: 'http://localhost:5000', changeOrigin: true },
+      '/telegram/': { target: 'http://localhost:5000', changeOrigin: true },
     },
   },
   build: {

@@ -34,16 +34,16 @@ export function Footer({ className }: FooterProps) {
             <span>Copyright 2026</span>
             <span className="hidden md:inline">|</span>
             <a
-              href="https://www.openalgo.in"
+              href="https://www.zerotouchalgo.com"
               className="text-primary hover:underline font-medium"
               target="_blank"
               rel="noopener noreferrer"
             >
-              www.openalgo.in
+              www.zerotouchalgo.com
             </a>
           </div>
           <span className="hidden md:inline">|</span>
-          <span className="text-center">Open Source Algo Platform for Everyone</span>
+          <span className="text-center">Option Buyer Intelligence Engine</span>
           <span className="hidden md:inline">|</span>
           {version && (
             <Badge variant="secondary" className="gap-1">

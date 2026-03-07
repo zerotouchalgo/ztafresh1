@@ -134,6 +134,8 @@ from blueprints.dashboard import dashboard_bp
 from blueprints.flow import flow_bp  # Import the flow blueprint
 from blueprints.gc_json import gc_json_bp
 from blueprints.gex import gex_bp  # Import the GEX blueprint
+from blueprints.intelligence_api import intelligence_bp  # Import the Intelligence API blueprint
+from blueprints.alpha_modules_api import alpha_bp  # Import the Alpha Modules blueprint
 from blueprints.ivsmile import ivsmile_bp  # Import the IV Smile blueprint
 from blueprints.oiprofile import oiprofile_bp  # Import the OI Profile blueprint
 from blueprints.historify import historify_bp  # Import the historify blueprint
@@ -349,6 +351,9 @@ def create_app():
     app.register_blueprint(straddle_bp)  # Register straddle chart blueprint
     app.register_blueprint(vol_surface_bp)  # Register vol surface blueprint
     app.register_blueprint(gex_bp)  # Register GEX blueprint
+    app.register_blueprint(intelligence_bp)  # Register Intelligence API blueprint
+    app.register_blueprint(alpha_bp)  # Register Alpha Modules (Gap, Squeeze, Flow) blueprint
+    csrf.exempt(alpha_bp)  # Alpha modules are read-only intelligence endpoints
     app.register_blueprint(ivsmile_bp)  # Register IV Smile blueprint
     app.register_blueprint(oiprofile_bp)  # Register OI Profile blueprint
     app.register_blueprint(flow_bp)  # Register Flow blueprint
