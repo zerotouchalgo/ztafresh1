@@ -34,7 +34,7 @@ class NewsIntelligenceService:
 
     def score_news_impact(self, news_items: List[Dict]) -> Dict:
         if not news_items:
-            return {'bias': 0, 'sentiment': 'Neutral', 'events': []}
+            return {'bias': 'Neutral', 'score': 0.0, 'sentiment': 'Neutral', 'events': []}
 
         # Combine titles for summary
         combined_text = "\n".join([f"- {item['title']}" for item in news_items[:8]])
@@ -76,6 +76,6 @@ Headlines:
             }
         except Exception as e:
             logger.error(f"Error scoring news impact: {e}")
-            return {'bias': 0, 'sentiment': 'Neutral', 'events': news_items[:10]}
+            return {'bias': 'Neutral', 'score': 0.0, 'sentiment': 'Neutral', 'events': news_items[:10]}
 
 news_intelligence = NewsIntelligenceService()

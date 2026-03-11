@@ -225,14 +225,14 @@ def calculate_gap_intelligence() -> Dict[str, Any]:
                     "value":       round(indices["vix"], 1),
                     "change":      round(indices["vix_chg"], 2),
                     "unit":        "pts",
-                    "label":       "VIX",
+                    "label":       "Vix-Pulse",
                     "contribution": round(vix_contrib * VIX_WEIGHT * 100, 1),
                 },
                 "dxy": {
                     "value":       round(indices["dxy"], 2),
                     "change":      round(indices["dxy_chg"], 2),
                     "unit":        "pts",
-                    "label":       "DXY",
+                    "label":       "DXY Monitor",
                     "contribution": round(dxy_contrib * DXY_WEIGHT * 100, 1),
                 },
                 "sp500_futures": {
@@ -242,7 +242,7 @@ def calculate_gap_intelligence() -> Dict[str, Any]:
                     "contribution": round(sp_contrib * SP_WEIGHT * 100, 1),
                 },
             },
-            "data_source":  indices["source"],
+            "data_source":  indices["source"], # 'live' or 'demo'
             "latency_ms":   round(elapsed_ms, 1),
             "timestamp":    datetime.now(IST).isoformat(),
         }

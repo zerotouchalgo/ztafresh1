@@ -22,6 +22,7 @@ from services.straddle_chart_service import get_straddle_chart_data
 from database.historify_db import get_ohlcv, get_connection
 from utils.logging import get_logger
 from services.news_service import news_intelligence
+from services.gemini_analytics_service import gemini_service
 
 logger = get_logger(__name__)
 
@@ -72,24 +73,60 @@ class RegimeIntelligence:
         """
         try:
             # L1: Attempt live data fetch
-            live_success = self._fetch_live_data()
+            try:
+                live_success = self._fetch_live_data()
+            except Exception as fetch_error:
+                logger.error(f"Live data fetch failed: {fetch_error}", exc_info=True)
+                live_success = False
 
             if not live_success:
                 # L2/L3: Fallback to historical data
-                historical_success = self._fetch_historical_data()
+                try:
+                    historical_success = self._fetch_historical_data()
+                except Exception as hist_error:
+                    logger.error(f"Historical data fetch failed: {hist_error}", exc_info=True)
+                    historical_success = False
+                    
                 if not historical_success:
                     return self._generate_unavailable_response()
 
-            # Calculate individual pillar scores
-            vol_score = self._calculate_vol_pillar()
-            struct_score = self._calculate_structure_pillar()
-            flow_score = self._calculate_flow_pillar()
-            liq_score = self._calculate_liquidity_pillar()
+            # Calculate individual pillar scores with error handling
+            try:
+                vol_score = self._calculate_vol_pillar()
+            except Exception as e:
+                logger.error(f"Vol pillar calculation failed: {e}", exc_info=True)
+                vol_score = 50.0
+                
+            try:
+                struct_score = self._calculate_structure_pillar()
+            except Exception as e:
+                logger.error(f"Structure pillar calculation failed: {e}", exc_info=True)
+                struct_score = 50.0
+                
+            try:
+                flow_score = self._calculate_flow_pillar()
+            except Exception as e:
+                logger.error(f"Flow pillar calculation failed: {e}", exc_info=True)
+                flow_score = 50.0
+                
+            try:
+                liq_score = self._calculate_liquidity_pillar()
+            except Exception as e:
+                logger.error(f"Liquidity pillar calculation failed: {e}", exc_info=True)
+                liq_score = 50.0
+            
+            # Store for use in intraday bias calculation
+            self._last_struct_score = struct_score
 
             # L3: News Intelligence fetching
-            news_items = news_intelligence.fetch_latest_news()
-            news_impact = news_intelligence.score_news_impact(news_items)
-            news_score = (news_impact['score'] + 1) * 50  # Map -1..1 to 0..100
+            try:
+                news_items = news_intelligence.fetch_latest_news()
+                news_impact = news_intelligence.score_news_impact(news_items)
+                news_score = (news_impact.get('score', 0.0) + 1) * 50  # Map -1..1 to 0..100
+            except Exception as news_error:
+                logger.warning(f"News intelligence failed: {news_error}")
+                news_impact = {'bias': 'Neutral', 'score': 0.0, 'reason': 'News service unavailable', 'events': []}
+                news_score = 50  # Neutral score
 
             # Weighted total
             base_score = (
@@ -112,17 +149,84 @@ class RegimeIntelligence:
             # Determine regime
             regime = self._classify_regime(final_score)
 
-            # Generate narrative
-            narrative = self._generate_narrative(
-                final_score, regime, vol_score, struct_score, flow_score, liq_score
-            )
+            # Generate narrative using Gemini AI (with fallback)
+            try:
+                # Prepare data for Gemini
+                gemini_data = {
+                    'score': final_score,
+                    'regime': regime,
+                    'spot_price': getattr(self, 'spot_price', None),
+                    'gamma_flip': getattr(self, 'gamma_flip_level', None),
+                    'pillars': {
+                        'volatility': {'score': vol_score},
+                        'structure': {'score': struct_score},
+                        'flow': {'score': flow_score},
+                        'liquidity': {'score': liq_score}
+                    },
+                    'intraday_bias': {'direction': 'Calculating...'}
+                }
+                
+                narrative = gemini_service.generate_market_narrative(gemini_data)
+                logger.info("Generated narrative using Gemini AI")
+            except Exception as gemini_error:
+                logger.warning(f"Gemini narrative generation failed: {gemini_error}, using fallback")
+                narrative = self._generate_narrative(
+                    final_score, regime, vol_score, struct_score, flow_score, liq_score
+                )
 
             # === NEW: Intraday Bias, Expected Move, Vol Regime ===
-            intraday_bias = self._calculate_intraday_bias(flow_score, liq_score)
-            expected_move = self._calculate_expected_move()
-            vol_regime = self._classify_vol_regime(vol_score)
-            math_tooltips = self._build_math_tooltips(vol_score, struct_score, flow_score, liq_score)
-            trade_guidance = self._generate_trade_guidance(intraday_bias, expected_move, vol_regime, getattr(self, "gamma_flip_level", None))
+            try:
+                intraday_bias = self._calculate_intraday_bias(flow_score, liq_score)
+            except Exception as e:
+                logger.warning(f"Intraday bias calculation failed: {e}")
+                intraday_bias = None
+            
+            try:
+                expected_move = self._calculate_expected_move()
+            except Exception as e:
+                logger.warning(f"Expected move calculation failed: {e}")
+                expected_move = None
+            
+            try:
+                vol_regime = self._classify_vol_regime(vol_score)
+            except Exception as e:
+                logger.warning(f"Vol regime classification failed: {e}")
+                vol_regime = None
+            
+            try:
+                math_tooltips = self._build_math_tooltips(vol_score, struct_score, flow_score, liq_score)
+            except Exception as e:
+                logger.warning(f"Math tooltips failed: {e}")
+                math_tooltips = {}
+            
+            try:
+                trade_guidance = self._generate_trade_guidance(intraday_bias, expected_move, vol_regime, getattr(self, "gamma_flip_level", None))
+                
+                # Enhance with Gemini AI
+                try:
+                    gemini_data = {
+                        'score': final_score,
+                        'spot_price': getattr(self, 'spot_price', None),
+                        'gamma_flip': getattr(self, 'gamma_flip_level', None),
+                        'intraday_bias': intraday_bias,
+                        'vol_regime_label': vol_regime,
+                        'expected_move': expected_move
+                    }
+                    trade_guidance = gemini_service.generate_trade_guidance(gemini_data, self.underlying)
+                    logger.info("Generated trade guidance using Gemini AI")
+                except Exception as gemini_error:
+                    logger.warning(f"Gemini trade guidance failed: {gemini_error}, using rule-based")
+                    # trade_guidance already set from _generate_trade_guidance
+                    pass
+            except Exception as e:
+                logger.warning(f"Trade guidance failed: {e}")
+                trade_guidance = "Analysis in progress"
+            
+            try:
+                quant_recommendation = self._calculate_quant_recommendation(intraday_bias, expected_move, vol_regime, getattr(self, "gamma_flip_level", None))
+            except Exception as e:
+                logger.warning(f"Quant recommendation failed: {e}")
+                quant_recommendation = None
             # ======================================================
 
             return {
@@ -162,7 +266,7 @@ class RegimeIntelligence:
                 "math_tooltips": math_tooltips,
                 "trade_guidance": trade_guidance,
                 "news_intelligence": news_impact,
-                "quant_recommendation": self._calculate_quant_recommendation(intraday_bias, expected_move, vol_regime, getattr(self, "gamma_flip_level", None)),
+                "quant_recommendation": quant_recommendation,
                 "timestamp": datetime.now(pytz.timezone("Asia/Kolkata")).isoformat(),
             }
 
